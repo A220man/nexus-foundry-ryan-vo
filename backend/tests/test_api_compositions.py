@@ -406,3 +406,46 @@ class TestAgentAPI:
         error = response.json()
         assert "errors" in error["detail"]
         assert any("data-composition-id" in e for e in error["detail"]["errors"])
+
+    async def test_create_composition_via_agent_endpoint_with_metadata(self, client: AsyncClient):
+        """Test creating composition via agent endpoint with metadata (css_content, js_content)."""
+        agent_data = {
+            "name": "Agent Composition with Metadata",
+            "html_content": "<div data-composition-id='agent-meta' data-start='0' data-duration='5' data-width='1920' data-height='1080' data-fps='30'></div>",
+            "metadata": {
+                "css_content": ".box { width: 100px; height: 100px; background: blue; }",
+                "js_content": "function init() { console.log('init'); }",
+            },
+        }
+        response = await client.post("/api/compositions/agent", json=agent_data)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["name"] == "Agent Composition with Metadata"
+        assert data["html_content"] == "<div data-composition-id='agent-meta' data-start='0' data-duration='5' data-width='1920' data-height='1080' data-fps='30'></div>"
+        assert "id" in data
+        assert "created_at" in data
+        # Verify css_content and js_content are stored via metadata
+        assert data.get("css_content") == ".box { width: 100px; height: 100px; background: blue; }"
+        assert data.get("js_content") == "function init() { console.log('init'); }"
+
+
+async def test_create_composition_via_agent_endpoint_with_metadata(self, client: AsyncClient):
+    """Test creating composition via agent endpoint with metadata (css_content, js_content)."""
+    agent_data = {
+        "name": "Agent Composition with Metadata",
+        "html_content": "<div data-composition-id='agent-meta' data-start='0' data-duration='5' data-width='1920' data-height='1080' data-fps='30'></div>",
+        "metadata": {
+            "css_content": ".box { width: 100px; height: 100px; background: blue; }",
+            "js_content": "function init() { console.log('init'); }",
+        },
+    }
+    response = await client.post("/api/compositions/agent", json=agent_data)
+    assert response.status_code == 201
+    data = response.json()
+    assert data["name"] == "Agent Composition with Metadata"
+    assert data["html_content"] == "<div data-composition-id='agent-meta' data-start='0' data-duration='5' data-width='1920' data-height='1080' data-fps='30'></div>"
+    assert "id" in data
+    assert "created_at" in data
+    # Verify css_content and js_content are stored via metadata
+    assert data.get("css_content") == ".box { width: 100px; height: 100px; background: blue; }"
+    assert data.get("js_content") == "function init() { console.log('init'); }"
