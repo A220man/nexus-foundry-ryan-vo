@@ -55,13 +55,17 @@ Tests: `backend/tests/test_api_compositions.py::TestRenderJobs`
 
 ### agent-api — Agent-friendly API for programmatic composition
 
-Status: planned
+Status: in_progress
 
 Acceptance:
-- REST API for creating compositions from JSON
-- Template system for common video patterns
-- Batch render API
-- Webhook/callback on render completion
+- REST API for creating compositions from JSON ✅ (POST /api/compositions/agent)
+- Template system for common video patterns - template instantiation endpoint exists
+- Batch render API - implemented POST /api/compositions/batch-render endpoint
+- Webhook/callback on render completion - pending
+
+Implementation: `backend/app/api/compositions.py - AgentCompositionCreate model and create_agent_composition endpoint`, `backend/app/api/compositions.py - BatchRenderCreate/BatchRenderResponse model and create_batch_render_jobs endpoint`
+
+Tests: `backend/tests/test_api_compositions.py - TestAgentAPI tests: test_create_composition_via_agent_endpoint, test_create_composition_via_agent_endpoint_duplicate_name, test_create_composition_via_agent_endpoint_invalid_html, test_create_composition_via_agent_endpoint_with_metadata (4 passing)`, `backend/tests/test_api_compositions.py - Batch render tests added but need pytest collection fix`
 
 ### deterministic-rendering — Deterministic rendering fixes (startResolver, async timeline)
 

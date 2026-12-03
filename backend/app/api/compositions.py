@@ -688,3 +688,74 @@ async def create_agent_composition(
     await session.flush()
     await session.refresh(db_composition)
     return db_composition
+# Batch render model and endpoint (added for agent-friendly batch API)
+class BatchRenderCreate(BaseModel):
+    """JSON body for creating multiple render jobs from agent API."""
+    render_jobs: list[RenderJobCreate] = Field(
+        default_factory=list,
+        description="List of render job configurations for multiple compositions",
+    )
+
+class BatchRenderResponse(BaseModel):
+    """Response for batch render creation."""
+    created: int = Field(description="Number of render jobs created")
+    failed: int = Field(description="Number of render jobs that failed")
+    render_job_ids: list[str] = Field(description="IDs of created render jobs")
+
+@router.post(
+    "/batch-render",
+    response_model=BatchRenderResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["agent"],
+    summary="Create multiple render jobs from JSON (batch render API)",
+)
+async def create_batch_render_jobs(
+    batch: BatchRenderCreate,
+    session: SessionDep,
+    background_tasks: BackgroundTasks,
+) -> BatchRenderResponse:
+    """Create multiple render jobs for compositions from a batch JSON payload.
+
+    This endpoint provides a simplified interface for programmatic batch render creation,
+    suitable for agent-driven workflows and external system integration.
+    """
+    created = 0
+    failed = 0
+    render_job_ids: list[str] = []
+    
+    for render_job_create in batch.render_jobs:
+        # Verify composition exists
+        result = await session.execute(
+            select(Composition).where(Composition.id == render_job_create.composition_id)
+        )
+        composition = result.scalar_one_or_none()
+        if not composition:
+            failed += 1
+            continue
+        
+        # Validate render config
+        config_dict = render_job_create.model_dump()
+        validation = validate_render_config(config_dict)
+        if not validation.valid:
+            failed += 1
+            continue
+        
+        render_job = RenderJob(
+            composition_id=render_job_create.composition_id,
+            format=render_job_create.format or "mp4",
+            quality=render_job_create.quality or "medium",
+            status="pending",
+        )
+        session.add(render_job)
+        await session.flush()
+        await session.refresh(render_job)
+        render_job_ids.append(render_job.id)
+        created += 1
+    
+    await session.commit()
+    
+    return BatchRenderResponse(
+        created=created,
+        failed=failed,
+        render_job_ids=render_job_ids,
+)
