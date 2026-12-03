@@ -449,3 +449,59 @@ async def test_create_composition_via_agent_endpoint_with_metadata(self, client:
     # Verify css_content and js_content are stored via metadata
     assert data.get("css_content") == ".box { width: 100px; height: 100px; background: blue; }"
     assert data.get("js_content") == "function init() { console.log('init'); }"
+
+    async def test_create_batch_render_jobs(self, client: AsyncClient, sample_composition_data: dict):
+        """Test creating multiple render jobs via batch endpoint."""
+        # First create a composition to render
+        composition_data = {
+            "name": "Batch Test Composition",
+            "html_content": "<div data-composition-id='batch-test' data-start='0' data-duration='5' data-width='1920' data-height='1080' data-fps='30'></div>",
+        }
+        compose_response = await client.post("/api/compositions", json=composition_data)
+        assert compose_response.status_code == 201
+        composition = compose_response.json()
+        composition_id = composition["id"]
+
+        # Create batch render request
+        batch_data = {
+            "render_jobs": [
+                {
+                    "composition_id": composition_id,
+                    "format": "mp4",
+                    "quality": "high",
+                },
+                {
+                    "composition_id": composition_id,
+                    "format": "webm",
+                },
+            ]
+        }
+
+        response = await client.post("/api/compositions/batch-render", json=batch_data)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["created"] == 2
+        assert len(data["render_job_ids"]) == 2
+        assert all(job_id for job_id in data["render_job_ids"])
+
+    async def test_create_batch_render_jobs_with_invalid_composition(self, client: AsyncClient, sample_composition_data: dict):
+        """Test creating batch render with non-existent composition ID."""
+        batch_data = {
+            "render_jobs": [
+                {
+                    "composition_id": "non-existent-id",
+                    "format": "mp4",
+                },
+                {
+                    "composition_id": "another-non-existent-id",
+                    "format": "webm",
+                },
+            ]
+        }
+
+        response = await client.post("/api/compositions/batch-render", json=batch_data)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["created"] == 0
+        assert data["failed"] == 2
+        assert len(data["render_job_ids"]) == 0
